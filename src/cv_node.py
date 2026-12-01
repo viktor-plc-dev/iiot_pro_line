@@ -1,10 +1,10 @@
-import logging
 import random
 import time
-from mqtt_bus import IndustrialMQTTClient
+from src.logger import setup_logger
+from src.mqtt_bus import IndustrialMQTTClient
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-logger = logging.getLogger("cv_node")
+logger = setup_logger(name="CV_NODE")
+
 
 DEFECT_TYPES = ["ok", "ok", "ok", "ok", "no_cap", "skewed_label"]
 

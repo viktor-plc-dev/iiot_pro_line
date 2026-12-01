@@ -1,9 +1,9 @@
-import logging
 import time
-from mqtt_bus import IndustrialMQTTClient
+from src.logger import setup_logger
+from src.mqtt_bus import IndustrialMQTTClient
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-logger = logging.getLogger("monitor")
+logger = setup_logger(name="BUS_MONITOR")
+
 
 
 def handle_bus_message(topic: str, payload: dict):

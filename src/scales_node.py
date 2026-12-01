@@ -1,12 +1,11 @@
-import logging
 import random
 import time
 from typing import Optional
 import serial
-from mqtt_bus import IndustrialMQTTClient
+from src.logger import setup_logger
+from src.mqtt_bus import IndustrialMQTTClient
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
-logger = logging.getLogger("scales_node")
+logger = setup_logger(name="SCALES_NODE")
 
 
 def read_weight_from_serial(ser: Optional[serial.Serial]) -> float:

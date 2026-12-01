@@ -1,10 +1,10 @@
 import json
-import logging
 import time
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 import paho.mqtt.client as mqtt
+from src.logger import setup_logger
 
-logger = logging.getLogger("mqtt_bus")
+logger = setup_logger(name="MQTT_BUS")
 
 
 class IndustrialMQTTClient:
