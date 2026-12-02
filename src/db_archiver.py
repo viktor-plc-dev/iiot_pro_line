@@ -8,7 +8,6 @@ logger = setup_logger(name="DB_ARCHIVER")
 
 db = DatabaseManager("data/factory_line.db")
 
-# Расшифровка битов маски аварий (для записи в журнал alarms)
 ALARM_MAP = {
     0: "Аварийный стоп (Бит 0)",
     1: "Перегрев узла запайки (Бит 1)",
@@ -16,7 +15,6 @@ ALARM_MAP = {
     3: "Низкое давление воздуха (Бит 3)",
 }
 
-# Текущее состояние линии (собираем данные со всех датчиков в один срез)
 current_state = {
     "line_speed": 0.0,
     "temperature": 0.0,
@@ -25,12 +23,25 @@ current_state = {
     "is_running": True,
 }
 
+last_bottles_count: int | None = None
+
+
+def get_shift_info() -> tuple[str, str]:
+    """Возвращает (дату, название смены): День 08:00-20:00, Ночь 20:00-08:00."""
+    now = datetime.now()
+    shift_name = "Смена 1 (День)" if 8 <= now.hour < 20 else "Смена 2 (Ночь)"
+    return now.strftime("%Y-%m-%d"), shift_name
+
 
 def on_mqtt_message(topic: str, payload: dict) -> None:
+    global last_bottles_count
+
     if "/status/" in topic:
         return
 
-    # 1. Топик аварий ПЛК -> пишем в таблицу alarms (только при изменении статуса!)
+    shift_date, shift_name = get_shift_info()
+
+    # 1. Аварии ПЛК -> журнал alarms (открытие/закрытие по фронтам)
     if topic.endswith("/plc/alarms"):
         mask = int(payload.get("alarm_mask", 0))
         for bit, name in ALARM_MAP.items():
@@ -38,26 +49,49 @@ def on_mqtt_message(topic: str, payload: dict) -> None:
             db.handle_alarm_state(alarm_code=bit, alarm_name=name, is_triggered=is_triggered)
         return
 
-    # 2. Обновляем вес с весов (если нода весов запущена)
-    if "scales" in topic:
-        current_state["bottle_weight"] = payload.get("weight", current_state["bottle_weight"])
+    # 2. Весы -> обновление веса и учет брака по недоливу/переливу
+    if topic.endswith("/scales/weight"):
+        weight = payload.get("weight") or payload.get("weight_g")
+        if weight is not None:
+            current_state["bottle_weight"] = float(weight)
+
+        if payload.get("is_reject"):
+            current_state["defect_count"] += 1
+            db.update_shift_stats(shift_date, shift_name, defects_delta=1)
         return
 
-    # 3. Обновляем брак с камеры (если нода камеры запущена)
-    if "cv" in topic or "camera" in topic:
+    # 3. Камера ОТК -> учет брака этикетки/крышки
+    if topic.endswith("/cv/inspection"):
         if payload.get("is_defect"):
             current_state["defect_count"] += 1
+            db.update_shift_stats(shift_date, shift_name, defects_delta=1)
         return
 
-       # 4. Телеметрия ПЛК -> точные ключи из plc_node.py
+    # 4. Телеметрия ПЛК -> запись среза и подсчет выработки/простоя смены
     if topic.endswith("/plc/telemetry"):
         current_state["line_speed"] = float(payload.get("speed_bpm", 0.0))
         current_state["temperature"] = float(payload.get("temperature_c", 0.0))
-        current_state["is_running"] = payload.get("status") in ("RUN", "RUNNING", 1, True)
+        is_running = payload.get("status") in ("RUN", "RUNNING", 1, True)
+        current_state["is_running"] = is_running
+
+        downtime_sec = 0.0 if is_running else 1.0
+
+        bottles = int(payload.get("bottles_count", 0))
+        delta = 0
+        if last_bottles_count is not None:
+            delta = bottles - last_bottles_count if bottles >= last_bottles_count else bottles
+        last_bottles_count = bottles
+
+        if delta > 0 or downtime_sec > 0:
+            db.update_shift_stats(
+                shift_date,
+                shift_name,
+                bottles_delta=max(0, delta),
+                downtime_delta=downtime_sec,
+            )
 
         db.insert_telemetry(**current_state)
-        logger.info(f"Записана телеметрия: {current_state}")
-
+        logger.info(f"Срез БД | Бутылок: {bottles} | {current_state}")
 
 
 if __name__ == "__main__":
@@ -66,7 +100,7 @@ if __name__ == "__main__":
     time.sleep(0.5)
     mqtt_client.subscribe("#", on_mqtt_message)
 
-    logger.info("Архиватор запущен. Жду данные с линии... (Ctrl+C для выхода)")
+    logger.info("Архиватор БД запущен (ПЛК + Весы + Камера). Нажми Ctrl+C для выхода.")
     try:
         while True:
             time.sleep(1)
