@@ -1,6 +1,6 @@
 import time
 from dataclasses import asdict
-from mqtt_bus import IndustrialMQTTClient
+from src.mqtt_bus import IndustrialMQTTClient
 from src.logger import setup_logger
 from src.modbus_driver import BottlingPLCDriver  # поправь путь, если файл в корне
 
