@@ -20,7 +20,9 @@ class IndustrialMQTTClient:
         self.broker_port = broker_port
         self.base_topic = base_topic.rstrip("/")
         self.status_topic = f"{self.base_topic}/status/{client_id}"
+
         self._on_message_callbacks: list[Callable[[str, dict], None]] = []
+        self._subscribed_topics: set[str] = set()
 
         # Используем API v2 (актуально для paho-mqtt 2.x в Python 3.11+)
         self.client = mqtt.Client(
@@ -42,6 +44,11 @@ class IndustrialMQTTClient:
             logger.info(f"[{self.client_id}] Подключен к MQTT {self.broker_host}:{self.broker_port}")
             online_payload = json.dumps({"status": "online", "node": self.client_id, "ts": time.time()})
             self.client.publish(self.status_topic, online_payload, qos=1, retain=True)
+
+            # Автоматически восстанавливаем подписки после старта или реконнекта
+            for topic in self._subscribed_topics:
+                self.client.subscribe(topic, qos=1)
+                logger.info(f"[{self.client_id}] Активна подписка на топик: {topic}")
         else:
             logger.error(f"[{self.client_id}] Ошибка подключения к MQTT, код: {reason_code}")
 
@@ -56,7 +63,10 @@ class IndustrialMQTTClient:
             payload = {"raw": msg.payload.decode("utf-8", errors="replace")}
 
         for callback in self._on_message_callbacks:
-            callback(msg.topic, payload)
+            try:
+                callback(msg.topic, payload)
+            except Exception as exc:
+                logger.error(f"[{self.client_id}] Ошибка в обработчике сообщения [{msg.topic}]: {exc}", exc_info=True)
 
     def connect(self):
         self.client.reconnect_delay_set(min_delay=1, max_delay=30)
@@ -72,8 +82,11 @@ class IndustrialMQTTClient:
     def subscribe(self, subtopic_pattern: str, callback: Callable[[str, dict], None]):
         topic = f"{self.base_topic}/{subtopic_pattern.lstrip('/')}"
         self._on_message_callbacks.append(callback)
-        self.client.subscribe(topic, qos=1)
-        logger.info(f"[{self.client_id}] Подписка на топик: {topic}")
+        self._subscribed_topics.add(topic)
+
+        if self.client.is_connected():
+            self.client.subscribe(topic, qos=1)
+            logger.info(f"[{self.client_id}] Подписка на топик: {topic}")
 
     def stop(self):
         offline_payload = json.dumps({"status": "offline", "node": self.client_id, "ts": time.time()})
