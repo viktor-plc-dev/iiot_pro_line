@@ -13,7 +13,7 @@
 
 1. Клонируйте репозиторий и создайте виртуальное окружение:
    ```bash
-   git clone https://github.com
+   git clone https://github.com/viktor-plc-dev/iiot_pro_line.git
    cd iiot_pro_line
    python -m venv venv
    venv\Scripts\activate
