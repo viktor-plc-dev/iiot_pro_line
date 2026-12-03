@@ -3,6 +3,8 @@ import time
 from datetime import datetime
 from typing import Any, Dict
 
+from aiogram.types import Message, FSInputFile
+from report_generator import generate_shift_report
 from aiogram import Bot, Dispatcher, types
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
@@ -175,35 +177,26 @@ async def cmd_alarms(message: types.Message) -> None:
 
 
 @dp.message(Command("report"))
-async def cmd_report(message: types.Message) -> None:
-    today = datetime.now().strftime("%Y-%m-%d")
-    stats = db.get_shift_stats(shift_date=today)
+async def cmd_report(message: Message):
+    wait_msg = await message.answer("⏳ Формирую сменный Excel-отчет, подождите...")
 
-    if not stats:
-        await message.answer(
-            f"📑 <b>Сводка за {today}</b>\n"
-            "Данные по сменам за сегодня еще не накоплены.\n"
-            "<i>(Выгрузка полного Excel-файла .xlsx будет добавлена на Занятии 6)</i>"
+    try:
+        # Запускаем генерацию файла в отдельном потоке, чтобы не блокировать бота
+        report_path = await asyncio.to_thread(generate_shift_report, DB_PATH, 12)
+        document = FSInputFile(report_path)
+
+        await message.answer_document(
+            document=document,
+            caption=(
+                f"📊 <b>Сменный отчет по линии розлива</b>\n"
+                f"Сформирован: {datetime.now().strftime('%d.%m.%Y %H:%M')}"
+            ),
+            parse_mode="HTML"
         )
-        return
-
-    lines = [f"📑 <b>Сменная сводка за {today} ({LINE_NAME})</b>\n"]
-    for s in stats:
-        total = s["total_bottles"]
-        defects = s["defect_bottles"]
-        defect_pct = round((defects / total * 100), 2) if total > 0 else 0.0
-        downtime = format_duration(s["total_downtime_sec"])
-
-        lines.append(
-            f"🔹 <b>Смена: {s['shift_name']}</b>\n"
-            f"   • Выпуск: <code>{total} шт.</code>\n"
-            f"   • Брак: <code>{defects} шт. ({defect_pct}%)</code>\n"
-            f"   • Простой: <code>{downtime}</code>"
-        )
-
-    lines.append("\n<i>💡 Генерация Excel-отчета по команде появится на Занятии 6.</i>")
-    await message.answer("\n".join(lines))
-
+        await wait_msg.delete()
+    except Exception as e:
+        logger.error(f"Ошибка при формировании Excel-отчета: {e}")
+        await wait_msg.edit_text(f"⚠️ Не удалось сформировать отчет: {e}")
 
 # -------------------------------------------------------------------------
 # Фоновый цикл мониторинга аварий (интеграция с БД + антиспам)
