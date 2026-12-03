@@ -1,8 +1,12 @@
 ﻿venv/
 .env
 __pycache__/
-*.pyc
+*.py[cod]
+*.db
+*.db-wal
+*.db-shm
 logs/
 *.log
-data/*.db*
-*.sqlite3
+reports/
+.vscode/
+.idea/
