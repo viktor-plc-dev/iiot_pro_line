@@ -2,18 +2,26 @@
 
 Полноценная IIoT-система сбора телеметрии, контроля аварий в реальном времени и формирования сменных отчетов для производственных линий (Modbus TCP/RTU + MQTT + SQLite + Telegram + Excel).
 
-## 🏗 Архитектура системы
+## 🏗 Архитектура решения
 
-- **Сбор данных (Edge):** Modbus TCP/RTU (`pymodbus`), весовой терминал (`pyserial`), детекция брака (CV).
-- **Шина сообщений:** MQTT (`paho-mqtt`) с разделением топиков телеметрии и аварий.
-- **Хранение:** SQLite в режиме WAL (`telemetry`, `alarms`, `shift_stats`).
-- **Уведомления и аналитика:** Telegram-бот (`aiogram 3`) с антиспамом и генератор сменных Excel-отчетов (`openpyxl`).
+```text
+[ПЛК INVT / Симулятор] ──(Modbus TCP/RTU)──┐
+[Весы (RS-232/COM)]     ──(pyserial)────────┼──► [Edge Nodes (Python)] ──► [MQTT Broker (Mosquitto)]
+[Камера ОТК (CV)]       ──(OpenCV)──────────┘                                       │
+                                                    ┌───────────────────────────────┴───────────────────────────────┐
+                                                    ▼                                                               ▼
+                                         [SQLite DB (WAL-режим)]                                        [Telegram Bot (aiogram 3)]
+                                         (telemetry, alarms, shift_stats)                               (Алерты + Антиспам 24/7)
+                                                    │                                                               ▲
+                                                    ▼                                                               │
+                                         [Excel Shift Reports (openpyxl)] ──────(Отправка .xlsx по /report)─────────┘
+```
 
 ## 🚀 Быстрый запуск
 
 1. Клонируйте репозиторий и создайте виртуальное окружение:
    ```bash
-   git clone https://github.com/viktor-plc-dev/iiot_pro_line.git
+   git clone https://github.com
    cd iiot_pro_line
    python -m venv venv
    venv\Scripts\activate
