@@ -16,6 +16,11 @@ class AppConfig:
     mqtt_broker: str
     mqtt_port: int
     mqtt_base_topic: str
+    db_path: str
+    tg_bot_token: str
+    tg_admin_chat_id: int
+    tg_alarm_cooldown_sec: int
+    tg_proxy_url: str
 
 
 def load_config() -> AppConfig:
@@ -34,4 +39,9 @@ def load_config() -> AppConfig:
         mqtt_broker=os.getenv("MQTT_BROKER", "127.0.0.1"),
         mqtt_port=int(os.getenv("MQTT_PORT", "1883")),
         mqtt_base_topic=os.getenv("MQTT_BASE_TOPIC", "factory/default"),
+        db_path=os.getenv("DB_PATH", "data/factory_line.db"),
+        tg_bot_token=os.getenv("TG_BOT_TOKEN", "").strip(),
+        tg_admin_chat_id=int(os.getenv("TG_ADMIN_CHAT_ID", "0")),
+        tg_alarm_cooldown_sec=int(os.getenv("TG_ALARM_COOLDOWN_SEC", "300")),
+        tg_proxy_url=os.getenv("TG_PROXY_URL", "").strip(),
     )
