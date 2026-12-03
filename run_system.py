@@ -15,9 +15,13 @@ logger = logging.getLogger("ORCHESTRATOR")
 # Поправь имена модулей под свои файлы в папке src/!
 MODULES = [
     {"name": "PLC Simulator", "cmd": [sys.executable, "-m", "src.line_plc"], "delay": 2.0},
-    {"name": "Modbus & MQTT Bridge", "cmd": [sys.executable, "-m", "src.modbus_driver"], "delay": 1.5},
+    {"name": "PLC MQTT Node", "cmd": [sys.executable, "-m", "src.plc_node"], "delay": 1.0},
+    {"name": "Scales MQTT Node", "cmd": [sys.executable, "-m", "src.scales_node"], "delay": 1.0},
+    {"name": "CV Defect Node", "cmd": [sys.executable, "-m", "src.cv_node"], "delay": 1.0},
+    {"name": "SQLite DB Archiver", "cmd": [sys.executable, "-m", "src.db_archiver"], "delay": 1.5},
     {"name": "Telegram Bot", "cmd": [sys.executable, "-m", "src.tg_bot"], "delay": 1.0},
 ]
+
 
 
 def main():
