@@ -12,13 +12,19 @@ def main() -> None:
         return
 
     logger = setup_logger(name="MAIN", log_level=config.log_level)
-    logger.info(f"Запуск мониторинга линии: {config.line_name}")
+    logger.info(f"Запуск мониторинга линии: {config.line_name} (Режим: {config.plc_mode})")
 
     driver = BottlingPLCDriver(
+        mode=config.plc_mode,
         host=config.plc_host,
         port=config.plc_port,
+        serial_port=config.plc_serial_port,
+        baudrate=config.plc_baudrate,
+        parity=config.plc_parity,
+        stopbits=config.plc_stopbits,
+        bytesize=config.plc_bytesize,
         slave_id=config.plc_slave_id,
-    )
+        )
 
     try:
         while True:

@@ -3,6 +3,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from src.config import load_config
 
 logging.basicConfig(
     level=logging.INFO,
@@ -11,26 +12,35 @@ logging.basicConfig(
 )
 logger = logging.getLogger("ORCHESTRATOR")
 
-# Список модулей для запуска (в порядке очереди).
-# Поправь имена модулей под свои файлы в папке src/!
-MODULES = [
-    {"name": "PLC Simulator", "cmd": [sys.executable, "-m", "src.line_plc"], "delay": 2.0},
-    {"name": "PLC MQTT Node", "cmd": [sys.executable, "-m", "src.plc_node"], "delay": 1.0},
-    {"name": "Scales MQTT Node", "cmd": [sys.executable, "-m", "src.scales_node"], "delay": 1.0},
-    {"name": "CV Defect Node", "cmd": [sys.executable, "-m", "src.cv_node"], "delay": 1.0},
-    {"name": "SQLite DB Archiver", "cmd": [sys.executable, "-m", "src.db_archiver"], "delay": 1.5},
-    {"name": "Telegram Bot", "cmd": [sys.executable, "-m", "src.tg_bot"], "delay": 1.0},
-]
 
+def build_modules_list(plc_mode: str) -> list[dict]:
+    """Формирует список сервисов в зависимости от режима ПЛК (TCP или RTU)."""
+    modules = []
+
+    if plc_mode == "TCP":
+        modules.append(
+            {"name": "PLC Simulator", "cmd": [sys.executable, "-m", "src.line_plc"], "delay": 2.0}
+        )
+
+    modules.extend([
+        {"name": "PLC MQTT Node", "cmd": [sys.executable, "-m", "src.plc_node"], "delay": 1.0},
+        {"name": "Scales MQTT Node", "cmd": [sys.executable, "-m", "src.scales_node"], "delay": 1.0},
+        {"name": "CV Defect Node", "cmd": [sys.executable, "-m", "src.cv_node"], "delay": 1.0},
+        {"name": "SQLite DB Archiver", "cmd": [sys.executable, "-m", "src.db_archiver"], "delay": 1.5},
+        {"name": "Telegram Bot", "cmd": [sys.executable, "-m", "src.tg_bot"], "delay": 1.0},
+    ])
+    return modules
 
 
 def main():
+    config = load_config()
+    modules = build_modules_list(config.plc_mode)
     processes = []
-    logger.info("Запуск промышленной системы мониторинга IIoT...")
+
+    logger.info(f"Запуск промышленной системы мониторинга IIoT (Режим ПЛК: {config.plc_mode})...")
 
     try:
-        for mod in MODULES:
-            # Проверяем, существует ли файл перед запуском
+        for mod in modules:
             module_rel_path = mod["cmd"][-1].replace(".", "/") + ".py"
             if not Path(module_rel_path).exists():
                 logger.warning(f"Модуль {module_rel_path} не найден — пропускаем.")

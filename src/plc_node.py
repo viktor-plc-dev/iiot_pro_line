@@ -1,24 +1,42 @@
 import time
 from dataclasses import asdict
+from src.config import load_config
 from src.mqtt_bus import IndustrialMQTTClient
 from src.logger import setup_logger
-from src.modbus_driver import BottlingPLCDriver  # поправь путь, если файл в корне
+from src.modbus_driver import BottlingPLCDriver
 
 logger = setup_logger(name="PLC_NODE")
 
 
-def main():
-    plc = BottlingPLCDriver(host="127.0.0.1", port=5020, slave_id=1)
+def main() -> None:
+    config = load_config()
+
+    plc = BottlingPLCDriver(
+        mode=config.plc_mode,
+        host=config.plc_host,
+        port=config.plc_port,
+        serial_port=config.plc_serial_port,
+        baudrate=config.plc_baudrate,
+        parity=config.plc_parity,
+        stopbits=config.plc_stopbits,
+        bytesize=config.plc_bytesize,
+        slave_id=config.plc_slave_id,
+    )
     bus = IndustrialMQTTClient(client_id="plc_line1_driver")
     bus.connect()
 
     last_alarm_mask: int | None = None
+    last_link_state: bool | None = None
 
     try:
         while True:
             telemetry = plc.read_telemetry()
 
             if telemetry is not None:
+                if last_link_state is not True:
+                    bus.publish_json("plc/link", {"plc_connected": True}, qos=1, retain=True)
+                    last_link_state = True
+
                 data = asdict(telemetry)
 
                 # 1. Публикуем общую телеметрию (быстрый поток, QoS 0)
@@ -35,10 +53,11 @@ def main():
                     last_alarm_mask = telemetry.alarm_mask
                     logger.warning(f"Изменение статуса аварий ПЛК: {alarm_payload}")
             else:
-                # Сигнализируем в шину, что ПЛК не отвечает
-                bus.publish_json("plc/link", {"plc_connected": False}, qos=1, retain=True)
+                if last_link_state is not False:
+                    bus.publish_json("plc/link", {"plc_connected": False}, qos=1, retain=True)
+                    last_link_state = False
 
-            time.sleep(1.0)
+            time.sleep(config.poll_interval_sec)
 
     except KeyboardInterrupt:
         logger.info("Остановка узла ПЛК...")
