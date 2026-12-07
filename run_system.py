@@ -29,6 +29,8 @@ def build_modules_list(plc_mode: str) -> list[dict]:
         {"name": "CV Defect Node", "cmd": [sys.executable, "-m", "src.cv_node"], "delay": 1.0},
         {"name": "SQLite DB Archiver", "cmd": [sys.executable, "-m", "src.db_archiver"], "delay": 1.5},
         {"name": "Telegram Bot", "cmd": [sys.executable, "-m", "src.tg_bot"], "delay": 1.0},
+        {"name": "Web SCADA & OEE", "cmd": [sys.executable, "-m", "src.web_dashboard"], "delay": 1.0},
+
     ])
     return modules
 
