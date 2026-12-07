@@ -24,7 +24,7 @@ def setup_logger(name: str = "iiot_app", log_level: str = "INFO") -> logging.Log
     console_handler.setFormatter(formatter)
 
     file_handler = RotatingFileHandler(
-        log_file, maxBytes=2 * 1024 * 1024, backupCount=5, encoding="utf-8"
+        log_file, maxBytes=100 * 1024 * 1024, backupCount=5, encoding="utf-8"
     )
     file_handler.setFormatter(formatter)
 

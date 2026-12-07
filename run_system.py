@@ -23,7 +23,8 @@ def build_modules_list(plc_mode: str) -> list[dict]:
         )
 
     modules.extend([
-        {"name": "PLC MQTT Node", "cmd": [sys.executable, "-m", "src.plc_node"], "delay": 1.0},
+        {"name": "PLC-1 INVT (RTU/TCP)", "cmd": [sys.executable, "-m", "src.plc_node"], "delay": 1.0},
+        {"name": "PLC-2 OWEN110 (TCP)", "cmd": [sys.executable, "-m", "src.plc_node_2"], "delay": 1.0},
         {"name": "Scales MQTT Node", "cmd": [sys.executable, "-m", "src.scales_node"], "delay": 1.0},
         {"name": "CV Defect Node", "cmd": [sys.executable, "-m", "src.cv_node"], "delay": 1.0},
         {"name": "SQLite DB Archiver", "cmd": [sys.executable, "-m", "src.db_archiver"], "delay": 1.5},

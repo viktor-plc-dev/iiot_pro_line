@@ -41,6 +41,10 @@ def main() -> None:
 
                 # 1. Публикуем общую телеметрию (быстрый поток, QoS 0)
                 bus.publish_json("plc/telemetry", data, qos=0, retain=False)
+                logger.info(
+                    f"[INVT IVC1L] Бут={telemetry.bottles_count} | "
+                    f"T={telemetry.temperature_c}°C | Маска_аварий={telemetry.alarm_mask}"
+                )
 
                 # 2. Публикуем аварии ТОЛЬКО при изменении маски (QoS 1, retain=True)
                 if telemetry.alarm_mask != last_alarm_mask:

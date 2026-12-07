@@ -41,12 +41,28 @@ def on_mqtt_message(topic: str, payload: dict) -> None:
 
     shift_date, shift_name = get_shift_info()
 
-    # 1. Аварии ПЛК -> журнал alarms (открытие/закрытие по фронтам)
+        # 1. Аварии ПЛК-1 (INVT IVC1L) -> журнал alarms (коды 0..3)
     if topic.endswith("/plc/alarms"):
         mask = int(payload.get("alarm_mask", 0))
         for bit, name in ALARM_MAP.items():
             is_triggered = bool(mask & (1 << bit))
-            db.handle_alarm_state(alarm_code=bit, alarm_name=name, is_triggered=is_triggered)
+            db.handle_alarm_state(
+                alarm_code=bit,
+                alarm_name=f"[INVT IVC1L] {name}",
+                is_triggered=is_triggered,
+            )
+        return
+
+    # 1.1 Аварии ПЛК-2 (ОВЕН ПЛК110-60) -> журнал alarms со смещением кодов 100+
+    if topic.endswith("/plc2/alarms"):
+        mask = int(payload.get("alarm_mask", 0))
+        for bit, name in ALARM_MAP.items():
+            is_triggered = bool(mask & (1 << bit))
+            db.handle_alarm_state(
+                alarm_code=100 + bit,
+                alarm_name=f"[ОВЕН ПЛК110] {name}",
+                is_triggered=is_triggered,
+            )
         return
 
     # 2. Весы -> обновление веса и учет брака по недоливу/переливу
@@ -93,9 +109,18 @@ def on_mqtt_message(topic: str, payload: dict) -> None:
         db.insert_telemetry(**current_state)
         logger.info(f"Срез БД | Бутылок: {bottles} | {current_state}")
 
+    # 5. Телеметрия ПЛК-2 (ОВЕН ПЛК110-60)
+    if topic.endswith("/plc2/telemetry"):
+        logger.info(
+            f"[ОВЕН ПЛК110] Скорость={payload.get('speed_bpm')} | "
+            f"T={payload.get('temperature_c')}°C | "
+            f"P={payload.get('pressure_bar')} бар | "
+            f"Бут={payload.get('bottles_count')}"
+        )
+        return
 
 if __name__ == "__main__":
-    mqtt_client = IndustrialMQTTClient(client_id="db_archiver", base_topic="factory/line1")
+    mqtt_client = IndustrialMQTTClient(client_id="db_archiver")
     mqtt_client.connect()
     time.sleep(0.5)
     mqtt_client.subscribe("#", on_mqtt_message)

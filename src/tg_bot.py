@@ -76,6 +76,18 @@ class MultiAlarmAntiSpam:
 
         return events
 
+from urllib.parse import urlsplit
+
+
+def mask_proxy_url(proxy_url: str | None) -> str:
+    """Скрывает логин и пароль из URL прокси при выводе в логи."""
+    if not proxy_url:
+        return "не используется"
+    parsed = urlsplit(proxy_url)
+    host_port = parsed.hostname or ""
+    if parsed.port:
+        host_port = f"{host_port}:{parsed.port}"
+    return f"{parsed.scheme}://***:***@{host_port}" if parsed.username else f"{parsed.scheme}://{host_port}"
 
 # -------------------------------------------------------------------------
 # Инициализация компонентов
@@ -261,7 +273,7 @@ async def main() -> None:
 
     session = AiohttpSession(proxy=PROXY_URL) if PROXY_URL else None
     if PROXY_URL:
-        logger.info(f"Подключение к Telegram через прокси: {PROXY_URL}")
+            logger.info(f"Подключение к Telegram через прокси: {mask_proxy_url(PROXY_URL)}")
 
     bot = Bot(
         token=BOT_TOKEN,
